@@ -1645,6 +1645,14 @@ class OrcaInput(Engine):
 
             self.write_input(mol=transition_state, job_info=job_info)
 
+            # Check if the available version of orca is >= 7.0.0 and verify selected method
+            if not locate_orca(f"{self.__ORCAPATH}", ">=7.0.0"):
+    
+                if job_info.irc_method == "lqa":
+                    msg = f"LQA method for IRC integration is supported only by versions of ORCA >= 7.0.0."
+                    logger.error(msg)
+                    raise RuntimeError(msg)
+
             cmd = f"{self.__ORCAPATH} input.inp > output.out '{cfg.MPI_FLAGS}'"
             logger.debug(f"Running Orca with command: {cmd}")
             os.system(cmd)
