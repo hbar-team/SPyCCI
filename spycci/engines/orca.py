@@ -2,7 +2,7 @@ import os, copy, shutil, sh, logging
 import numpy as np
 from typing import Dict, Optional, Any, Tuple, Union
 from tempfile import mkdtemp
-from os.path import basename, isfile, join
+from os.path import basename, isfile, join, abspath
 
 import spycci.config as cfg
 from spycci.config import get_ncores
@@ -111,6 +111,7 @@ class OrcaJobInfo:
         self.__scf_convergence_level: Optional[str] = None
         self.__scf_convergence_strategy: Optional[str] = None
         self.__neb_mode: str = ''
+        self.__irc_method: Optional[str] = None
         self.__irc_direction: str = 'both'
         self.__irc_init_hess: str = 'calc_anfreq'
 
@@ -304,6 +305,10 @@ class OrcaJobInfo:
         block = {} if "irc" not in self.user_blocks else self.user_blocks["irc"]
 
         if self.irc:
+
+            if self.irc_method is not None:
+                block["Method"] = f'{self.irc_method}'
+
             block["MaxIter"] = f'{self.irc_maxiter}'
             block["Direction"] = f'{self.irc_direction}'
             block["hessMode"] = f'{self.irc_hess_mode}'
@@ -449,7 +454,7 @@ class OrcaJobInfo:
             self.__optimization_level = value.upper()
 
         else:
-            self.__print_level = None
+            self.__optimization_level = None
 
     @property
     def scf_convergence_level(self) -> Optional[str]:
@@ -484,7 +489,7 @@ class OrcaJobInfo:
             self.__scf_convergence_level = value.upper()
 
         else:
-            self.__print_level = None
+            self.__scf_convergence_level = None
 
     @property
     def scf_convergence_strategy(self) -> Optional[str]:
@@ -518,7 +523,7 @@ class OrcaJobInfo:
             self.__scf_convergence_strategy = value.upper()
 
         else:
-            self.__print_level = None
+            self.__scf_convergence_strategy = None
     
     @property
     def neb_mode(self) -> str:
@@ -565,6 +570,26 @@ class OrcaJobInfo:
         
         # Set a validated IRC Hessian initialization mode
         self.__irc_init_hess = init_hess
+
+    @property
+    def irc_method(self) -> Optional[str]:
+        return self.__irc_method
+
+    @irc_method.setter
+    def irc_method(self, method: Optional[str]) -> None:
+
+        # If method is None (use default orca settings) just copy and exit
+        if method is None:
+            self.__irc_method = None
+
+        # If the user provided explicit method check if the input corresponds to a valid option
+        else:
+            method = method.lower()
+            if method not in ['morokuma', 'lqa']:
+                logger.error("IRC Method must be either: 'morokuma', 'lqa'")
+                raise RuntimeError("IRC Method must be either: 'morokuma', 'lqa'")
+        
+            self.__irc_method = method
 
 
 
@@ -1273,6 +1298,9 @@ class OrcaInput(Engine):
                 and xyz != "input_trj.xyz"
             ]
 
+            #Ensure that the xyz file list is ordered according to numbering
+            xyz_list.sort(key=lambda xyz: int(os.path.splitext(xyz)[0].split(".")[-1]))
+
             mol_list = []
 
             # ---> evaluate if this section should/could be included in parse_output
@@ -1450,7 +1478,7 @@ class OrcaInput(Engine):
                     shutil.copy(f"input.{index}.xyz", f"{mol.name}.{index}.xyz")
                     system = System.from_xyz(f"{mol.name}.{index}.xyz", charge=mol.charge, spin=mol.spin)
                     system.properties.set_electronic_energy(energies[int(index) - 1], self)
-                    indexed_mol_list.append([index, system])
+                    indexed_mol_list.append([int(index), system])
 
                 indexed_mol_list.sort(key=lambda v: v[0])
                 reaction_path = ReactionPath([x[1] for x in indexed_mol_list], name = f"Scan-TS_{mol.name}")
@@ -1469,6 +1497,7 @@ class OrcaInput(Engine):
         self,
         transition_state: System,
         maxiter: int = 20,
+        method: Optional[str] = None,
         direction: str = 'both',
         hess_mode: int = 0,
         init_hess: str = 'calc_anfreq',
@@ -1493,6 +1522,12 @@ class OrcaInput(Engine):
             for the IRC calculation.
         maxiter : int, optional
             Maximum number of optimization steps to perform in each direction of the IRC (default: 20).
+        method : Optional[str]
+            The method used to integrate coordinates following the gradients from the TS:
+                - ``'morokuma'`` – use steepest-descent (SD)
+                -``'lqa'`` – incorporate Hessian information using Local Quadratic Approximation (LQA)
+            If `None`, the `Method` keyword is omitted and ORCA's default integration method is used (`morokuma`
+            for `orca <= 6.1.0`, `lqa` for `orca >= 7.0.0`).
         direction : str, optional
             Direction of the IRC calculation. Possible values are:
                 - ``'both'`` – run the IRC in both forward and backward directions (default).
@@ -1564,10 +1599,21 @@ class OrcaInput(Engine):
         logger.info(f"Running a IRC calculation - {self.method}")
         logger.info(f"Transition State: {transition_state.name}, charge {transition_state.charge} spin {transition_state.spin}")
 
-        if hess_filename is not None:
-            if isfile(hess_filename) is False:
+        if init_hess.lower() == 'read':
+            if hess_filename is None:
+                logger.error("A Hessian filename must be provided when init_hess='read'.")
+                raise ValueError("A Hessian filename must be provided when init_hess='read'.")
+
+            if not isfile(hess_filename):
                 logger.error(f"The Hessian initialization file provided for IRC ({hess_filename}) cannot be found")
                 raise FileNotFoundError(f"The Hessian initialization file provided for IRC ({hess_filename}) cannot be found")
+
+            hess_file_path = abspath(hess_filename)
+            hess_filename = basename(hess_file_path)
+
+        elif hess_filename is not None:
+            logger.error(f"hess_filename can only be provided when init_hess='read'.")
+            raise ValueError("hess_filename can only be provided when init_hess='read'.")
 
         tdir = mkdtemp(
             prefix=transition_state.name + "_",
@@ -1587,11 +1633,15 @@ class OrcaInput(Engine):
             job_info.irc = True
             job_info.irc_maxiter = maxiter
             job_info.irc_direction = direction
+            job_info.irc_method = method
             job_info.irc_hess_mode = hess_mode
             job_info.irc_init_hess = init_hess
             job_info.irc_hess_filename = hess_filename
 
             job_info.user_blocks = blocks if blocks else self.blocks
+
+            if hess_filename is not None:
+                shutil.copy2(hess_file_path, join(tdir, hess_filename))
 
             self.write_input(mol=transition_state, job_info=job_info)
 
