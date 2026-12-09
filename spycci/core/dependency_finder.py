@@ -53,6 +53,7 @@ ENGINE_SPECS: List[EngineSpec] = [
                 version_marker="(Open MPI)",
                 token_index=3,
                 versions_map={
+                    "==7.0.*": ["==4.1.8"],
                     "==6.1.*": ["==4.1.8"],
                     "==6.0.*": ["==4.1.6"],
                     "==5.0.*": ["==4.1.1"],
@@ -172,6 +173,7 @@ class EngineFinder:
 
             if spec.dependencies:
                 self._check_dependencies(spec, found_version)
+                
         elif version:
             raise RuntimeError(f"version checking not supported for '{name}'")
 
