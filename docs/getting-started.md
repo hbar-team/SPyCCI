@@ -64,6 +64,7 @@ Being an interface package, `SPyCCI` requires the user to manually install all t
 
 | Software | Version | Support | Notes 
 | --- | --- | --- | --- |
+| Orca | 7.x | ✅ |
 | Orca | 6.x | ✅ |
 | Orca | 5.x | ⚠️ | Fully compatible with the exception of methods using the <br> OpenCOSMO-RS model (introduced in 6.x)
 | Orca | 4.x | ⚠️ | Some methods (like NEB-TS) may not be available 

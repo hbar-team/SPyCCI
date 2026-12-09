@@ -21,19 +21,21 @@ After creating a `System`, and having initialized an `engine` or imported a `wra
 
 Generic calculations are implemented as class methods in the various `engines`. The available options, the class method name, and the engines for which they have been implemented are:
 
-|  Calculation type  |  method name  |  Engines implemented  |
-|  :---  |  :---  |  :---  |
-|  Single point energy  |  `spe`  |  xTB, Orca, DFTB+  |
-|  Geometry optimisation + Frequency analysis  |  `opt`  |  xTB, Orca, DFTB+  |
-|  Frequency analysis  |  `freq` |  xTB, Orca  |
-|  Relaxed surface scan  |  `scan` |  Orca  |
-|  Transition state optimization  |  `opt_ts` |  Orca  |
-|  Transition state search via relaxed surface scan  |  `scan_ts` |  Orca  |
-|  Intrinsic Reaction Coordinate  |  `irc` |  Orca  |
-|  Nudged Elastic Band method  |  `neb` |  Orca  |
-|  COSMO-RS calculation of solvation energy | `cosmors` | Orca |
-|  NVT Molecular Dynamics  |  `md_nvt` |  DFTB+  |
-|  Simulated annealing  |  `simulated_annealing` |  DFTB+  |
+| Calculation type | Method name | Engines implemented |
+| :--- | :--- | :--- |
+| Single point energy | `spe` | xTB, Orca, DFTB+ |
+| Geometry optimisation + Frequency analysis | `opt` | xTB, Orca, DFTB+ |
+| Frequency analysis | `freq` | xTB, Orca |
+| Relaxed surface scan | `scan` | Orca |
+| Transition state optimization | `opt_ts` | Orca |
+| Transition state search via relaxed surface scan | `scan_ts` | Orca |
+| Intrinsic Reaction Coordinate | `irc` | Orca |
+| Nudged Elastic Band (NEB) | `neb` | Orca |
+| COSMO-RS solvation free energy calculation | `cosmors` | Orca |
+| NVT Molecular Dynamics | `md_nvt` | DFTB+ |
+| Simulated annealing | `simulated_annealing` | DFTB+ |
+
+**Note:** Some calculation methods support multiple modes or options. For example, the ORCA `neb` method supports standard NEB, climbing-image NEB, NEB-TS, ZOOM-NEB and IDPP, while `irc` supports forward, backward, bidirectional and downhill reaction path calculations.
 
 ---
 
