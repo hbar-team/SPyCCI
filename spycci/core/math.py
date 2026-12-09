@@ -119,7 +119,7 @@ def angle_3d(p1: np.ndarray, p2: np.ndarray, p3: np.ndarray) -> float:
     
     cos_theta = np.dot(u1, u2)
 
-    return np.arccos(cos_theta)
+    return np.arccos(np.clip(cos_theta, -1.0, 1.0))
 
 
 @validate_3d_input

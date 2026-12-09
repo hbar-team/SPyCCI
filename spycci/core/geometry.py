@@ -707,7 +707,7 @@ class MolecularGeometry:
             The distance (in Angstrom) between the two selected atoms.
         """
         self.__check_indices(i, j)
-        p1, p2 = self.coordinates[i], self.coordinates[j]
+        p1, p2 = self.__coordinates[i], self.__coordinates[j]
         return distance_3d(p1, p2)
     
     def angle(self, i: int, j: int, k: int) -> float:
@@ -732,7 +732,7 @@ class MolecularGeometry:
         indices = [i, j, k]
         self.__check_indices(*indices)
         
-        p1, p2, p3 = [self.coordinates[idx] for idx in indices]
+        p1, p2, p3 = [self.__coordinates[idx] for idx in indices]
         return angle_3d(p1, p2, p3)
     
     def dihedral(self, i: int, j: int, k: int, l: int) -> float:
@@ -759,7 +759,7 @@ class MolecularGeometry:
         indices = [i, j, k, l]
         self.__check_indices(*indices)
         
-        p1, p2, p3, p4 = [self.coordinates[idx] for idx in indices]
+        p1, p2, p3, p4 = [self.__coordinates[idx] for idx in indices]
         return dihedral_3d(p1, p2, p3, p4)
 
     def buried_volume_fraction(
