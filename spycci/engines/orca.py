@@ -3,6 +3,7 @@ import numpy as np
 from typing import Dict, Optional, Any, Tuple, Union
 from tempfile import mkdtemp
 from os.path import basename, isfile, join, abspath
+from copy import deepcopy
 
 import spycci.config as cfg
 from spycci.config import get_ncores
@@ -115,10 +116,26 @@ class OrcaJobInfo:
         self.__irc_direction: str = 'both'
         self.__irc_init_hess: str = 'calc_anfreq'
 
+    def __check_block_update(self, name: str, block: Dict[str, Any]) -> None:
+        """
+        Check if a given block, parsed by a specific block getter, has overwritten some user
+        provided blocks. If yes, rise a warning in the logger.
+
+        Arguments
+        ---------
+        name: str
+            The name of the block to inspect.
+        block: Dict[str, Any]
+            The parsed block to inspect for variation.
+        """
+        user_block = self.user_blocks.get(name, {})
+        for key, value in user_block.items():
+            if key in block and block[key] != value:
+                logger.warning(f"User-defined option '{key} {value}' in %{name} overwritten to '{block[key]}' by library options.")
 
     @property
     def user_blocks(self) -> Dict[str, Dict[str, Any]]:
-        return self.__user_blocks
+        return deepcopy(self.__user_blocks)                 # Return deepcopy to avoid edit from other blocks getters
 
     @user_blocks.setter
     def user_blocks(self, value: Dict[str, Dict[str, Any]]):
@@ -164,6 +181,7 @@ class OrcaJobInfo:
         if self.invert_constraints is True:
             block["invertconstraints"] = "true"
 
+        self.__check_block_update("geom", block)
         return block
 
     @property
@@ -183,6 +201,7 @@ class OrcaJobInfo:
             block["smd"] = "true"
             block["smdsolvent"] = f'"{self.solvent}"'
 
+        self.__check_block_update("cpcm", block)
         return block
 
     @property
@@ -198,6 +217,7 @@ class OrcaJobInfo:
         """
         block = {} if "cosmors" not in self.user_blocks else self.user_blocks["cosmors"]
 
+        self.__check_block_update("cosmors", block)
         return block
 
     @property
@@ -223,6 +243,7 @@ class OrcaJobInfo:
             if self.is_singlet is False:
                 block['spindens("spindens.cube");'] = ""
 
+        self.__check_block_update("plots", block)
         return block
 
     @property
@@ -241,6 +262,7 @@ class OrcaJobInfo:
         if self.hirshfeld is True:
             block["print[p_hirshfeld]"] = "1"
 
+        self.__check_block_update("output", block)
         return block
 
     @property
@@ -260,6 +282,7 @@ class OrcaJobInfo:
         if self.raman is True:
             block["polar"] = "1"
 
+        self.__check_block_update("elprop", block)
         return block
 
     @property
@@ -288,6 +311,7 @@ class OrcaJobInfo:
             if self.neb_preopt is True:
                 block["preopt"] = "true"
 
+        self.__check_block_update("neb", block)
         return block
 
     @property
@@ -307,16 +331,17 @@ class OrcaJobInfo:
         if self.irc:
 
             if self.irc_method is not None:
-                block["Method"] = f'{self.irc_method}'
+                block["method"] = f'{self.irc_method}'
 
-            block["MaxIter"] = f'{self.irc_maxiter}'
-            block["Direction"] = f'{self.irc_direction}'
-            block["hessMode"] = f'{self.irc_hess_mode}'
-            block["InitHess"] = f'{self.irc_init_hess}'
+            block["maxiter"] = f'{self.irc_maxiter}'
+            block["direction"] = f'{self.irc_direction}'
+            block["hessmode"] = f'{self.irc_hess_mode}'
+            block["inithess"] = f'{self.irc_init_hess}'
 
             if self.irc_hess_filename:
-                block["Hess_Filename"] = f'{self.irc_hess_filename}'
+                block["hess_filename"] = f'{self.irc_hess_filename}'
 
+        self.__check_block_update("irc", block)
         return block
 
     @property
@@ -338,6 +363,9 @@ class OrcaJobInfo:
         if self.cpcm_block != {}:
             blocks["cpcm"] = self.cpcm_block
 
+        if self.cosmors_block != {}:
+            blocks["cosmors"] = self.cosmors_block
+
         if self.plots_block != {}:
             blocks["plots"] = self.plots_block
 
@@ -355,7 +383,7 @@ class OrcaJobInfo:
 
         for key, value in self.user_blocks.items():
 
-            if key not in ["geom", "cpcm", "plots", "output", "elprop", "neb", "irc"]:
+            if key not in ["geom", "cpcm", "cosmors","plots", "output", "elprop", "neb", "irc"]:
                 blocks[key] = value
 
         return blocks
