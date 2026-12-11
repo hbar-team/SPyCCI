@@ -146,7 +146,7 @@ class OrcaJobInfo:
         for name, block in value.items():
             blocks[name.lower()] = {}
             for key, value in block.items():
-                blocks[name.lower()][key.lower()] = value
+                blocks[name.lower()][key.lower()] = deepcopy(value)
 
         self.__user_blocks = blocks
 
@@ -1952,9 +1952,6 @@ class OrcaInput(Engine):
         else:
             logger.info(f"{mol.name}, charge {mol.charge} spin {mol.spin} - BP86/def2-TZVPD COSMO-RS")
 
-        if blocks is None:
-            blocks = {}
-
         # Check if the available version of orca is >= 6.0.0
         if not locate_orca(f"{self.__ORCAPATH}", ">=6.0.0"):
             msg = f"COSMO-RS is supported only by version of ORCA >= 6.0.0."
@@ -1967,8 +1964,17 @@ class OrcaInput(Engine):
             dir=os.getcwd(),
         )
 
-        # Create or update the user provided cosmors block
-        cosmors_block = {} if "cosmors" not in blocks else blocks["cosmors"]
+        # Obtain the blocks provided by the user in the function call or engine settings
+        user_blocks = deepcopy(blocks if blocks else self.blocks)
+
+        # If the user provided no block create an empty dictionary
+        if user_blocks is None:
+            user_blocks = {}
+
+        # Add to the cosmors block the settings from method arguments
+        cosmors_block = {}
+        if user_blocks is not None and "cosmors" in user_blocks:
+            cosmors_block = deepcopy(user_blocks["cosmors"])
 
         if solvent is not None:
             cosmors_block["solvent"] = f'"{solvent}"'
@@ -1994,14 +2000,14 @@ class OrcaInput(Engine):
             cosmors_block["dftfunc"] = f'"{self.method}"'
             cosmors_block["dftbas"] = f'"{self.basis_set}"'
 
-        blocks["cosmors"] = cosmors_block
+        user_blocks["cosmors"] = cosmors_block
 
         with sh.pushd(tdir):
             job_info = OrcaJobInfo()
             job_info.ncores = ncores
             job_info.maxcore = maxcore
             job_info.is_singlet = True if mol.spin == 1 else False
-            job_info.user_blocks = blocks if blocks else self.blocks
+            job_info.user_blocks = user_blocks
 
             self.write_input(mol=mol, job_info=job_info)
 
